@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101826">
 <title>발표 학생 뽑기</title>
 <style>
   :root {
@@ -17,6 +18,11 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
+    height: 100vh;
+    height: 100dvh;            /* 휴대폰 주소창 높이 변화에 맞춤 */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-text-size-adjust: 100%;
     background: var(--bg);
     color: var(--text);
     font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -32,7 +38,10 @@
     cursor: pointer;
     color: #fff;
     padding: 0.4em 0.9em;
+    touch-action: manipulation;          /* 두 번 탭 확대 방지 */
+    -webkit-tap-highlight-color: transparent;
   }
+  button:active:not(:disabled) { transform: scale(0.96); }
   button:disabled { opacity: 0.35; cursor: not-allowed; }
 
   /* 상단: 상태 + 작은 메뉴 */
@@ -40,15 +49,17 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
     padding: 1.2vh 2vw;
-    font-size: clamp(1.2rem, 2.4vw, 3rem);
+    font-size: clamp(1rem, min(2.4vw, 4vh), 3rem);
     font-weight: 700;
   }
+  .menu { display: flex; gap: 0.5rem; flex-shrink: 0; }
   #status b { color: var(--accent); }
   .menu button {
-    font-size: clamp(1rem, 1.6vw, 2rem);
+    font-size: clamp(0.95rem, min(1.6vw, 3vh), 2rem);
     background: var(--panel);
-    margin-left: 0.5vw;
   }
 
   /* 중앙: 결과 */
@@ -88,7 +99,7 @@
     100% { transform: scale(1); }
   }
   .hint {
-    font-size: clamp(2rem, 5vw, 7rem);
+    font-size: clamp(1.5rem, min(6vw, 8vh), 7rem);
     color: var(--muted);
     font-weight: 800;
     text-align: center;
@@ -101,7 +112,7 @@
     align-items: center;
     gap: 3vw;
     padding: 2vh 2vw 3vh;
-    font-size: clamp(1.8rem, 4vw, 5rem);
+    font-size: clamp(1.3rem, min(4vw, 6vh), 5rem);
     flex-wrap: wrap;
   }
   .counter { display: flex; align-items: center; gap: 1vw; font-weight: 800; }
@@ -113,9 +124,11 @@
   #pickedList {
     text-align: center;
     color: var(--muted);
-    font-size: clamp(1rem, 1.8vw, 2.4rem);
+    font-size: clamp(0.9rem, min(1.8vw, 3vh), 2.4rem);
     padding: 0 3vw 1.5vh;
     min-height: 1.5em;
+    max-height: 4.5em;          /* 뽑힌 학생이 많아도 화면을 다 차지하지 않게 */
+    overflow-y: auto;
   }
 
   /* 명단 편집 패널 */
@@ -130,18 +143,23 @@
   #editor.open { display: flex; }
   .editor-box {
     background: var(--panel);
-    padding: 2rem;
+    padding: clamp(1rem, 3vw, 2rem);
     border-radius: 1.2rem;
-    width: min(90vw, 900px);
-    font-size: clamp(1.2rem, 2vw, 2.2rem);
+    width: min(92vw, 900px);
+    max-height: 92%;
+    display: flex;
+    flex-direction: column;
+    font-size: clamp(1.1rem, 2vw, 2.2rem);
   }
   .editor-box h2 { margin: 0 0 0.4em; }
   .editor-box p { margin: 0 0 0.6em; color: var(--muted); font-size: 0.75em; }
   textarea {
     width: 100%;
     height: 50vh;
+    min-height: 6em;
+    flex: 1 1 auto;
     font: inherit;
-    font-size: 1em;
+    font-size: max(16px, 1em);   /* iOS에서 입력할 때 자동 확대 방지 */
     padding: 0.6em;
     border-radius: 0.6rem;
     border: none;
@@ -150,6 +168,21 @@
   .editor-actions { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem; }
   .editor-actions button { background: #495057; }
   .editor-actions #saveNames { background: var(--go); }
+
+  /* 휴대폰 세로 화면: 메뉴는 아이콘만, 뽑기 버튼은 엄지로 누르기 쉽게 맨 아래 넓게 */
+  @media (max-width: 600px) {
+    .menu .label { display: none; }
+    .controls { gap: 1rem 6vw; }
+    .counter { gap: 2vw; }
+    #drawBtn { order: 1; flex-basis: 100%; padding: 0.45em 0; }
+  }
+  /* 휴대폰 가로 화면처럼 높이가 낮을 때: 여백을 줄여 이름 칸을 넓게 */
+  @media (max-height: 500px) {
+    header { padding: 0.6vh 2vw; }
+    .controls { padding: 1vh 2vw 1.5vh; gap: 2vw; }
+    #pickedList { padding-bottom: 0.5vh; max-height: 2.6em; }
+    textarea { height: 40vh; }
+  }
 </style>
 </head>
 <body>
@@ -157,8 +190,8 @@
 <header>
   <div id="status"></div>
   <div class="menu">
-    <button id="editBtn">✏️ 명단 편집</button>
-    <button id="fullBtn">⛶ 전체화면</button>
+    <button id="editBtn" aria-label="명단 편집">✏️<span class="label"> 명단 편집</span></button>
+    <button id="fullBtn" aria-label="전체화면">⛶<span class="label"> 전체화면</span></button>
   </div>
 </header>
 
@@ -231,22 +264,45 @@
     state.count = Math.min(Math.max(1, state.count), max);
   }
 
-  // 인원 수에 맞춰 글씨 크기 계산 (화면을 최대한 크게 채우도록)
+  // 인원 수와 실제 화면 크기에 맞춰 글씨 크기 계산 (화면을 최대한 크게 채우도록)
+  // 세로로 긴 휴대폰은 한 줄에 적게·여러 줄로, 가로로 넓은 화면은 한 줄에 많이 배치
   function fontSizeFor(list) {
     const n = list.length;
+    const main = document.querySelector("main");
+    const cs = getComputedStyle(main);
+    const W = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const gapX = window.innerWidth * 0.03;
+    const gapY = window.innerHeight * 0.02;
     const longest = Math.max(...list.map((s) => s.length), 2);
-    const cols = n <= 3 ? n : Math.ceil(Math.sqrt(n * 1.8));
-    const rows = Math.ceil(n / cols);
-    const pad = n > 1 ? 1.2 : 0;               // 카드 여백(글자 단위)
-    const byWidth = 88 / cols / (longest + pad);   // vw
-    const byHeight = 60 / rows / 1.4;              // vh
-    return `min(${byWidth.toFixed(2)}vw, ${byHeight.toFixed(2)}vh)`;
+    const wEm = longest * 1.02 + (n > 1 ? 0.8 : 0);   // 한글 한 글자 ≈ 1em, 카드 좌우 여백
+    const hEm = 1.15 + (n > 1 ? 0.2 : 0);
+    let best = 0;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const f = Math.min(
+        (W - (cols - 1) * gapX) / cols / wEm,
+        (H - (rows - 1) * gapY) / rows / hEm
+      );
+      if (f > best) best = f;
+    }
+    // 한 명일 때도 너무 거대해지지 않게 상한
+    best = Math.min(best * 0.92, H * 0.7);
+    return Math.max(12, Math.floor(best)) + "px";
+  }
+
+  let shown = null;   // 지금 화면에 보이는 이름 목록 (화면 크기가 바뀌면 다시 맞추기용)
+  function fitNames() {
+    if (!shown) return;
+    const size = fontSizeFor(shown);
+    document.querySelectorAll("#result .name").forEach((el) => (el.style.fontSize = size));
   }
 
   function showNames(list, isFinal) {
     const box = $("result");
     box.innerHTML = "";
     box.className = (list.length > 1 ? "multi " : "") + (isFinal ? "" : "rolling");
+    shown = list;
     const size = fontSizeFor(list);
     list.forEach((name) => {
       const el = document.createElement("div");
@@ -258,6 +314,7 @@
   }
 
   function showHint(text) {
+    shown = null;
     $("result").className = "";
     $("result").innerHTML = `<div class="hint"></div>`;
     $("result").firstChild.textContent = text;
@@ -366,10 +423,22 @@
   $("editBtn").onclick = openEditor;
   $("cancelNames").onclick = closeEditor;
   $("saveNames").onclick = saveEditor;
+  // 아이폰처럼 전체화면을 지원하지 않는 기기에서는 버튼 숨김
+  if (!document.fullscreenEnabled) $("fullBtn").style.display = "none";
   $("fullBtn").onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
   };
+
+  // 화면 회전·창 크기 변경 시 이름 크기 다시 맞추기
+  let resizeTimer;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitNames, 100);
+  }
+  window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", onResize);
+  document.addEventListener("fullscreenchange", onResize);
 
   document.addEventListener("keydown", (e) => {
     if ($("editor").classList.contains("open")) {
