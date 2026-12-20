@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발표 학생 뽑기</title>
+<style>
+  :root {
+    --bg: #101826;
+    --panel: #1b2738;
+    --text: #ffffff;
+    --muted: #9fb0c8;
+    --accent: #ffd43b;
+    --go: #2fb344;
+    --warn: #e8590c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  button {
+    font: inherit;
+    font-weight: 800;
+    border: none;
+    border-radius: 1rem;
+    cursor: pointer;
+    color: #fff;
+    padding: 0.4em 0.9em;
+  }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* 상단: 상태 + 작은 메뉴 */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.2vh 2vw;
+    font-size: clamp(1.2rem, 2.4vw, 3rem);
+    font-weight: 700;
+  }
+  #status b { color: var(--accent); }
+  .menu button {
+    font-size: clamp(1rem, 1.6vw, 2rem);
+    background: var(--panel);
+    margin-left: 0.5vw;
+  }
+
+  /* 중앙: 결과 */
+  main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1vh 2vw;
+    min-height: 0;
+  }
+  #result {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    gap: 2vh 3vw;
+    width: 100%;
+  }
+  .name {
+    font-weight: 900;
+    line-height: 1.15;
+    white-space: nowrap;
+    color: var(--accent);
+    text-shadow: 0 0.04em 0.08em rgba(0,0,0,0.5);
+  }
+  .multi .name {
+    background: var(--panel);
+    border-radius: 0.2em;
+    padding: 0.1em 0.4em;
+  }
+  .rolling .name { color: #ffffff; opacity: 0.8; }
+  .pop { animation: pop 0.35s ease-out; }
+  @keyframes pop {
+    0% { transform: scale(0.6); }
+    70% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+  .hint {
+    font-size: clamp(2rem, 5vw, 7rem);
+    color: var(--muted);
+    font-weight: 800;
+    text-align: center;
+  }
+
+  /* 하단: 조작 버튼 */
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 3vw;
+    padding: 2vh 2vw 3vh;
+    font-size: clamp(1.8rem, 4vw, 5rem);
+    flex-wrap: wrap;
+  }
+  .counter { display: flex; align-items: center; gap: 1vw; font-weight: 800; }
+  .counter button { background: var(--panel); width: 1.6em; padding: 0.2em 0; }
+  #count { min-width: 1.6em; text-align: center; color: var(--accent); }
+  #drawBtn { background: var(--go); padding: 0.35em 1.4em; }
+  #resetBtn { background: var(--warn); font-size: 0.7em; }
+
+  #pickedList {
+    text-align: center;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.8vw, 2.4rem);
+    padding: 0 3vw 1.5vh;
+    min-height: 1.5em;
+  }
+
+  /* 명단 편집 패널 */
+  #editor {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  #editor.open { display: flex; }
+  .editor-box {
+    background: var(--panel);
+    padding: 2rem;
+    border-radius: 1.2rem;
+    width: min(90vw, 900px);
+    font-size: clamp(1.2rem, 2vw, 2.2rem);
+  }
+  .editor-box h2 { margin: 0 0 0.4em; }
+  .editor-box p { margin: 0 0 0.6em; color: var(--muted); font-size: 0.75em; }
+  textarea {
+    width: 100%;
+    height: 50vh;
+    font: inherit;
+    font-size: 1em;
+    padding: 0.6em;
+    border-radius: 0.6rem;
+    border: none;
+    resize: vertical;
+  }
+  .editor-actions { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem; }
+  .editor-actions button { background: #495057; }
+  .editor-actions #saveNames { background: var(--go); }
+</style>
+</head>
+<body>
+
+<header>
+  <div id="status"></div>
+  <div class="menu">
+    <button id="editBtn">✏️ 명단 편집</button>
+    <button id="fullBtn">⛶ 전체화면</button>
+  </div>
+</header>
+
+<main>
+  <div id="result"></div>
+</main>
+
+<div id="pickedList"></div>
+
+<div class="controls">
+  <div class="counter">
+    <span>인원</span>
+    <button id="minus" aria-label="인원 줄이기">−</button>
+    <span id="count">1</span>
+    <button id="plus" aria-label="인원 늘리기">+</button>
+  </div>
+  <button id="drawBtn">🎲 뽑기</button>
+  <button id="resetBtn">↺ 처음으로</button>
+</div>
+
+<div id="editor">
+  <div class="editor-box">
+    <h2>학생 명단</h2>
+    <p>한 줄에 한 명씩 입력하세요. (쉼표로 구분해도 됩니다)</p>
+    <textarea id="namesInput" placeholder="김민준&#10;이서연&#10;박지호"></textarea>
+    <div class="editor-actions">
+      <button id="cancelNames">취소</button>
+      <button id="saveNames">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const KEY = "presenter-picker-v1";
+  const $ = (id) => document.getElementById(id);
+
+  let state = { names: [], picked: [], count: 1, last: [] };
+  let rolling = false;
+
+  // ---------- 저장 / 불러오기 ----------
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (saved && Array.isArray(saved.names)) state = Object.assign(state, saved);
+    } catch (e) { /* 저장된 값이 없거나 깨졌으면 기본값 사용 */ }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  // ---------- 도우미 ----------
+  const remaining = () => state.names.filter((n) => !state.picked.includes(n));
+
+  function randInt(max) {
+    const a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return a[0] % max;
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function clampCount() {
+    const max = Math.max(1, remaining().length);
+    state.count = Math.min(Math.max(1, state.count), max);
+  }
+
+  // 인원 수에 맞춰 글씨 크기 계산 (화면을 최대한 크게 채우도록)
+  function fontSizeFor(list) {
+    const n = list.length;
+    const longest = Math.max(...list.map((s) => s.length), 2);
+    const cols = n <= 3 ? n : Math.ceil(Math.sqrt(n * 1.8));
+    const rows = Math.ceil(n / cols);
+    const pad = n > 1 ? 1.2 : 0;               // 카드 여백(글자 단위)
+    const byWidth = 88 / cols / (longest + pad);   // vw
+    const byHeight = 60 / rows / 1.4;              // vh
+    return `min(${byWidth.toFixed(2)}vw, ${byHeight.toFixed(2)}vh)`;
+  }
+
+  function showNames(list, isFinal) {
+    const box = $("result");
+    box.innerHTML = "";
+    box.className = (list.length > 1 ? "multi " : "") + (isFinal ? "" : "rolling");
+    const size = fontSizeFor(list);
+    list.forEach((name) => {
+      const el = document.createElement("div");
+      el.className = "name" + (isFinal ? " pop" : "");
+      el.style.fontSize = size;
+      el.textContent = name;
+      box.appendChild(el);
+    });
+  }
+
+  function showHint(text) {
+    $("result").className = "";
+    $("result").innerHTML = `<div class="hint"></div>`;
+    $("result").firstChild.textContent = text;
+  }
+
+  // ---------- 화면 갱신 ----------
+  function render() {
+    clampCount();
+    const rem = remaining().length;
+    const total = state.names.length;
+
+    $("status").innerHTML = total
+      ? `남은 학생 <b>${rem}</b>명 / 전체 ${total}명`
+      : "명단이 비어 있어요";
+    $("count").textContent = state.count;
+    $("minus").disabled = rolling || state.count <= 1;
+    $("plus").disabled = rolling || state.count >= rem;
+    $("drawBtn").disabled = rolling || rem === 0;
+    $("resetBtn").disabled = rolling;
+    $("editBtn").disabled = rolling;
+
+    $("pickedList").textContent = state.picked.length
+      ? "뽑힌 학생: " + state.picked.join(", ")
+      : "";
+
+    if (!rolling) {
+      if (total === 0) showHint("✏️ 명단 편집을 눌러 이름을 입력하세요");
+      else if (state.last.length) showNames(state.last, true);
+      else if (rem === 0) showHint("🎉 모두 뽑혔어요!");
+      else showHint("🎲 뽑기를 눌러 주세요");
+    }
+  }
+
+  // ---------- 뽑기 ----------
+  function draw() {
+    const pool = remaining();
+    if (rolling || pool.length === 0) return;
+    const k = Math.min(state.count, pool.length);
+    const winners = shuffle(pool).slice(0, k);
+
+    rolling = true;
+    render();
+
+    const all = state.names;
+    const duration = 1200;
+    const start = performance.now();
+    let delay = 50;
+
+    function tick() {
+      const elapsed = performance.now() - start;
+      if (elapsed >= duration) {
+        rolling = false;
+        state.picked.push(...winners);
+        state.last = winners;
+        save();
+        render();
+        if (remaining().length === 0) {
+          $("pickedList").textContent += "  —  🎉 모두 뽑혔어요!";
+        }
+        return;
+      }
+      const fake = Array.from({ length: k }, () => all[randInt(all.length)]);
+      showNames(fake, false);
+      delay *= 1.12;                       // 점점 느려지는 효과
+      setTimeout(tick, delay);
+    }
+    tick();
+  }
+
+  // ---------- 처음으로 ----------
+  function resetAll() {
+    if (!state.picked.length && !state.last.length) return;
+    if (!confirm("뽑힌 기록을 모두 지우고 처음 상태로 되돌릴까요?\n(명단은 그대로 남습니다)")) return;
+    state.picked = [];
+    state.last = [];
+    state.count = 1;
+    save();
+    render();
+  }
+
+  // ---------- 명단 편집 ----------
+  function openEditor() {
+    $("namesInput").value = state.names.join("\n");
+    $("editor").classList.add("open");
+    $("namesInput").focus();
+  }
+  function closeEditor() { $("editor").classList.remove("open"); }
+  function saveEditor() {
+    const list = $("namesInput").value
+      .split(/[\n,]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    state.names = [...new Set(list)];
+    state.picked = state.picked.filter((n) => state.names.includes(n));
+    state.last = state.last.filter((n) => state.names.includes(n));
+    save();
+    closeEditor();
+    render();
+  }
+
+  // ---------- 이벤트 ----------
+  $("drawBtn").onclick = draw;
+  $("resetBtn").onclick = resetAll;
+  $("minus").onclick = () => { state.count--; clampCount(); save(); render(); };
+  $("plus").onclick = () => { state.count++; clampCount(); save(); render(); };
+  $("editBtn").onclick = openEditor;
+  $("cancelNames").onclick = closeEditor;
+  $("saveNames").onclick = saveEditor;
+  $("fullBtn").onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  };
+
+  document.addEventListener("keydown", (e) => {
+    if ($("editor").classList.contains("open")) {
+      if (e.key === "Escape") closeEditor();
+      return;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      draw();
+    } else if (e.key === "+" || e.key === "ArrowUp") {
+      $("plus").click();
+    } else if (e.key === "-" || e.key === "ArrowDown") {
+      $("minus").click();
+    }
+  });
+
+  load();
+  render();
+</script>
+</body>
+</html>
